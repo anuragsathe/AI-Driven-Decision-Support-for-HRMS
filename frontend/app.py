@@ -7,6 +7,16 @@ import os
 import sys
 import streamlit as st
 
+# Map Streamlit Community Cloud secrets to environment variables used by the app.
+try:
+    if not os.getenv("GROQ_API_KEY"):
+        groq_key = st.secrets.get("GROQ_API_KEY")
+        if groq_key:
+            os.environ["GROQ_API_KEY"] = str(groq_key)
+except Exception:
+    # Local .env files still work because each LLM module loads python-dotenv.
+    pass
+
 # Ensure project root and frontend directory are importable
 FRONTEND_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(FRONTEND_DIR)
