@@ -22,12 +22,14 @@ def extract_text_from_pdf(pdf_file):
             file_obj = open(pdf_file, 'rb')
         else:
             file_obj = pdf_file
+            if hasattr(file_obj, 'seek'):
+                file_obj.seek(0)
         
         pdf_reader = PyPDF2.PdfReader(file_obj)
         text = ""
         
         for page in pdf_reader.pages:
-            text += page.extract_text()
+            text += page.extract_text() or ""
         
         if isinstance(pdf_file, str):
             file_obj.close()

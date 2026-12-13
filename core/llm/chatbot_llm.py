@@ -1,6 +1,6 @@
 """
 core/llm/chatbot_llm.py
-Groq Llama 3.3 70B for Chatbot
+Groq openai/gpt-oss-120b for Chatbot
 """
 
 import os
@@ -10,8 +10,8 @@ from langchain_groq import ChatGroq
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-# Load environment variables
-load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env'))
+# Load environment variables from the root .env
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), '.env'))
 
 # Disable warnings
 warnings.filterwarnings("ignore")
@@ -22,12 +22,12 @@ _chatbot_model = None
 
 def get_chatbot_model():
     """
-    Returns Groq Llama 3.3 70B model
+    Returns Groq openai/gpt-oss-120b model
     """
     global _chatbot_model
     
     if _chatbot_model is None:
-        print("🔄 Loading Groq Llama 3.3 70B for chatbot...")
+        print("🔄 Loading Groq openai/gpt-oss-120b for chatbot...")
         
         groq_api_key = os.getenv("GROQ_API_KEY")
         
@@ -36,7 +36,7 @@ def get_chatbot_model():
         
         _chatbot_model = ChatGroq(
             groq_api_key=groq_api_key,
-            model_name="llama-3.3-70b-versatile",
+            model_name="openai/gpt-oss-120b",
             temperature=0.7,
             max_tokens=500
         )
