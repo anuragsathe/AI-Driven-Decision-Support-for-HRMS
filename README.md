@@ -2,8 +2,13 @@
 
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-API-green.svg)](https://fastapi.tiangolo.com/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-UI-red.svg)](https://streamlit.io/)
-[![Groq](https://img.shields.io/badge/LLM-Groq-orange.svg)](https://groq.com/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-Live%20App-red.svg)](https://hrms-ai-anuragsathe.streamlit.app/)
+[![Gemini](https://img.shields.io/badge/LLM-Gemini-4285F4.svg)](https://ai.google.dev/)
+[![Groq](https://img.shields.io/badge/Fallback-Groq-orange.svg)](https://groq.com/)
+
+## 🚀 Live Demo
+
+**Deployed application:** [https://hrms-ai-anuragsathe.streamlit.app/](https://hrms-ai-anuragsathe.streamlit.app/)
 
 HRMS AI is an AI-assisted recruitment workspace that helps hiring teams process PDF resumes, compare candidates with a job description, rank applicants using an ATS-style score, explore recruitment analytics, and ask candidate-specific questions through an AI copilot.
 
@@ -48,7 +53,7 @@ Recruiters often need to review many resumes against one or more job requirement
 
 1. Accepting multiple PDF resumes in one batch.
 2. Extracting readable text from each PDF.
-3. Sending the resume and target job description to a Groq-hosted LLM.
+3. Sending the resume and target job description to Google Gemini as the primary LLM.
 4. Generating a structured score, skill comparison, experience information, education information, and recommendation.
 5. Sorting candidates from the highest score to the lowest score.
 6. Providing analytics to identify common matched and missing skills.
@@ -121,7 +126,10 @@ PyPDF2 extracts text from each PDF
 The screening service creates an ATS prompt
               │
               ▼
-Groq model: openai/gpt-oss-120b analyzes the resume
+Gemini model: gemini-3.5-flash-lite analyzes the resume
+              │
+              ▼
+If Gemini fails, the Groq fallback model processes the request
               │
               ▼
 JSON result is parsed and validated loosely
@@ -145,7 +153,7 @@ Resume + job description + ATS fields form the context
 Recruiter question and recent chat history are added
       │
       ▼
-Groq model generates a response
+Gemini generates the response, or Groq is used automatically on failure
       │
       ▼
 Answer is shown in the candidate chat interface
@@ -173,7 +181,7 @@ The application also divides scores into UI match tiers:
 | 40–59 | Fair match |
 | 0–39 | Not suitable |
 
-The model's result is expected to be JSON. If the response cannot be extracted as valid JSON or contains an analysis error, that resume is skipped from the ranked Streamlit results.
+The model's result is expected to be JSON. Gemini and Groq responses are cleaned and validated with Pydantic against the resume analysis schema; malformed or incomplete output is retried and excluded if validation still fails.
 
 ---
 
@@ -238,7 +246,8 @@ HRMS AI
 │   └── Suggested question management
 │
 └── LLM integration layer
-    └── Groq ChatGroq model: openai/gpt-oss-120b
+    ├── Google Gemini: gemini-3.5-flash-lite (primary)
+    └── Groq: openai/gpt-oss-20b (automatic fallback)
 ```
 
 The Streamlit application can call the service layer directly. The FastAPI application exposes similar functionality through HTTP endpoints.
@@ -253,8 +262,9 @@ Project/
 │   └── main.py                 # FastAPI application and REST endpoints
 ├── core/
 │   └── llm/
-│       ├── screening_llm.py    # Groq model instance for screening
-│       └── chatbot_llm.py      # Groq model instance for chat
+│       ├── provider.py         # Gemini primary + Groq fallback
+│       ├── screening_llm.py    # Screening provider interface
+│       └── chatbot_llm.py      # Chat provider interface
 ├── frontend/
 │   ├── app.py                  # Streamlit entry point and navigation
 │   ├── ui_helpers.py           # Session, theme, badges, cards, and footer helpers
@@ -279,8 +289,9 @@ Project/
 | Frontend | Streamlit |
 | Backend API | FastAPI |
 | ASGI server | Uvicorn |
-| LLM orchestration | LangChain and `ChatGroq` |
-| AI model | `openai/gpt-oss-120b` via Groq |
+| LLM orchestration | Official Google GenAI SDK and LangChain `ChatGroq` |
+| Primary AI model | `gemini-3.5-flash-lite` via Google Gemini |
+| Fallback AI model | `openai/gpt-oss-20b` via Groq |
 | PDF processing | PyPDF2 |
 | Data processing | Pandas and NumPy |
 | Charts | Plotly and Streamlit ECharts |
@@ -294,8 +305,8 @@ Project/
 ### Prerequisites
 
 - Python 3.8 or later.
-- A Groq API key.
-- Internet access for Groq model requests.
+- A Gemini API key (primary) and/or a Groq API key (fallback).
+- Internet access for model requests.
 - PDF resumes containing selectable text. Image-only or scanned PDFs may not extract usable text.
 
 ### 1. Open the project directory
@@ -323,17 +334,20 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```powershell
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-pip install langchain-groq
 ```
 
-`langchain-groq` is required because both LLM modules import `ChatGroq`; install it even if it is not already present in `requirements.txt`.
+The requirements include the official `google-genai` SDK, `langchain-groq`, Pydantic, and the existing UI dependencies.
 
 ### 4. Create the environment file
 
 Create a `.env` file in the project root:
 
 ```env
+GEMINI_API_KEY=your_gemini_api_key_here
 GROQ_API_KEY=your_groq_api_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
+GROQ_MODEL=openai/gpt-oss-20b
+GROQ_FALLBACK_MODEL=openai/gpt-oss-20b
 ```
 
 Do not commit real API keys to GitHub or share them publicly.
@@ -346,12 +360,14 @@ The application loads environment variables from the project-root `.env` file.
 
 | Variable | Required | Purpose |
 |---|---:|---|
-| `GROQ_API_KEY` | Yes | Authentication for both resume-screening and chatbot model calls |
+| `GEMINI_API_KEY` | Yes | Authentication for the primary resume-screening and chatbot model calls |
+| `GROQ_API_KEY` | No | Authentication for the fallback resume-screening and chatbot model calls |
 
 The LLM modules use:
 
-- Model: `openai/gpt-oss-120b`
-- Screening temperature: configurable per call; default path uses 0.3 for analysis.
+- Primary model: `gemini-3.5-flash-lite` through the official Google GenAI SDK.
+- Fallback model: `openai/gpt-oss-20b` through Groq.
+- Screening temperature: configurable per call; default path uses 0.1 for structured analysis.
 - Chatbot temperature: configurable per call; default path uses 0.5 for responses.
 
 ---
@@ -397,7 +413,7 @@ Use a second terminal for Streamlit:
 streamlit run frontend/app.py
 ```
 
-The current Streamlit pages call the local Python service classes directly rather than making HTTP requests to FastAPI.
+The current Streamlit pages call the service layer directly rather than making HTTP requests to FastAPI.
 
 ---
 
@@ -588,7 +604,7 @@ The exact values depend on the LLM response and quality of the resume and job de
 - Candidate chat history is kept in session state.
 - Switching candidates resets chat history for that candidate context.
 - The sidebar can reset all screening and chat data.
-- Screened resume text is sent to the Groq API as part of prompts.
+- Screened resume text is sent only to the configured Gemini or Groq provider as part of prompts.
 - The project does not currently include a database or persistent applicant storage.
 - Refreshing or closing the Streamlit session may remove unsaved results and chat history.
 
@@ -598,24 +614,25 @@ Recruiters handling sensitive resume information should review privacy, retentio
 
 ## Troubleshooting
 
-### `GROQ_API_KEY not found`
+### `GEMINI_API_KEY` or `GROQ_API_KEY` not found
 
 - Confirm that `.env` is in the project root.
-- Confirm the variable is named exactly `GROQ_API_KEY`.
+- Set `GEMINI_API_KEY` for the primary provider.
+- Set `GROQ_API_KEY` for automatic fallback support.
 - Restart the application after changing `.env`.
 
-### `ModuleNotFoundError: langchain_groq`
+### `ModuleNotFoundError: google.genai` or `langchain_groq`
 
-Install the provider package:
+Install the provider packages:
 
 ```powershell
-pip install langchain-groq
+pip install google-genai langchain-groq
 ```
 
 ### No results returned
 
 - Check that uploaded PDFs contain readable text.
-- Confirm that the Groq API key is valid.
+- Confirm that the Gemini key is valid; otherwise confirm Groq fallback is configured.
 - Review terminal logs for model or JSON parsing errors.
 - Ensure the job description is not empty.
 
@@ -654,7 +671,7 @@ The screening service asks for JSON, but LLM output can occasionally include inv
 - No database, access-control system, audit log, or persistent storage is implemented.
 - There is no automated test suite in the current project structure.
 - Bulk processing is sequential rather than parallel.
-- Resume content and prompts are sent to an external Groq API.
+- Resume content and prompts are sent to the configured external Gemini or Groq API.
 
 ---
 

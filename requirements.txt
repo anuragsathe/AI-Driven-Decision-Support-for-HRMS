@@ -6,7 +6,9 @@ pandas
 plotly
 PyPDF2
 
-# Environment and Groq LLM
+# Environment and LLM providers
 python-dotenv
+pydantic
 langchain-core
 langchain-groq
+google-genai

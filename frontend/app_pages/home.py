@@ -475,7 +475,7 @@ def build_hero_html(t: dict) -> str:
     <div>
       <div class="ats-status-pill">
         <span class="ats-beacon"></span>
-        <span>Groq Inference · openai/gpt-oss-120b</span>
+        <span>Gemini Inference · gemini-3.5-flash-lite</span>
       </div>
 
       <h1 class="ats-hero-title">

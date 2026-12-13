@@ -9,6 +9,10 @@ import streamlit as st
 
 # Map Streamlit Community Cloud secrets to environment variables used by the app.
 try:
+    if not os.getenv("GEMINI_API_KEY"):
+        gemini_key = st.secrets.get("GEMINI_API_KEY")
+        if gemini_key:
+            os.environ["GEMINI_API_KEY"] = str(gemini_key)
     if not os.getenv("GROQ_API_KEY"):
         groq_key = st.secrets.get("GROQ_API_KEY")
         if groq_key:
@@ -119,6 +123,6 @@ with st.sidebar:
             st.session_state.chat_history = []
             st.rerun()
 
-    st.caption("Model: `openai/gpt-oss-120b` (Groq)")
+    st.caption("Model: `gemini-3.5-flash-lite` (Gemini) · Groq fallback")
 
 current_page.run()

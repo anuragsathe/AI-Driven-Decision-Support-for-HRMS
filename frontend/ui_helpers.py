@@ -288,6 +288,6 @@ def render_footer() -> None:
     """Render a subtle application footer."""
     st.space("large")
     st.caption(
-        "ATS AI Resume Screening Platform · Powered by Groq (`openai/gpt-oss-120b`)",
+        "ATS AI Resume Screening Platform · Powered by Gemini (`gemini-3.5-flash-lite`) with Groq fallback",
         text_alignment="center",
     )
